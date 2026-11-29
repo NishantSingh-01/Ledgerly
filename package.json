@@ -1,0 +1,20 @@
+{
+  "name": "ledgerly",
+  "version": "1.0.0",
+  "description": "Ledgerly",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NishantSingh-01/Ledgerly.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/NishantSingh-01/Ledgerly/issues"
+  },
+  "homepage": "https://github.com/NishantSingh-01/Ledgerly#readme"
+}
