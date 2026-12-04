@@ -16,5 +16,10 @@
   "bugs": {
     "url": "https://github.com/NishantSingh-01/Ledgerly/issues"
   },
-  "homepage": "https://github.com/NishantSingh-01/Ledgerly#readme"
+  "homepage": "https://github.com/NishantSingh-01/Ledgerly#readme",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "nodemon": "^3.1.14"
+  }
 }
