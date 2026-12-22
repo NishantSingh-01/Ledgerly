@@ -15,14 +15,12 @@ export async function registerUser(input: RegisterInput) {
         throw new Error("PASSWORD_TOO_LONG");
     }
 
-    // Hash password
-    const passwordHash = await bcrypt.hash(input.password, 12);
+    const passwordHash = await bcrypt.hash(input.password, 12)
 
-    // Save user
     const user = await createUser({
         email: normalizedEmail,
         passwordHash,
     });
 
-    return user;
+    return user
 }
