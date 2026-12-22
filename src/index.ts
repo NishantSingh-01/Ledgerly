@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import app from './app';
 import { Request, Response, NextFunction } from 'express'
+import env from './config/env';
 dotenv.config();
 
 
@@ -12,6 +13,6 @@ app.get('/healthz', (_req: Request, res: Response) => {
     })
 })
 
-app.listen(process.env.PORT, () => {
-    console.log(`Server is running on port ${process.env.PORT}`);
+app.listen(env.PORT, () => {
+    console.log(`Server is running on port ${env.PORT}`);
 })
