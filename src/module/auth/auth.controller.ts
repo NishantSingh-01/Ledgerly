@@ -25,26 +25,6 @@ export async function register( req: Request,res: Response) {
         });
 
     } catch (error) {
-        if (
-            error instanceof Error &&
-            error.message === "EMAIL_ALREADY_EXISTS"
-        ) {
-            return res.status(409).json({
-                success: false,
-                message: "Email already registered",
-            });
-        }
-
-        if (
-            error instanceof Error &&
-            error.message === "PASSWORD_TOO_LONG"
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Password exceeds the supported byte length",
-            });
-        }
-
         console.error(error);
 
         return res.status(500).json({
