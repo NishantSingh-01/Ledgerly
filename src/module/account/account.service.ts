@@ -25,6 +25,7 @@ export async function getUserAccounts(userId: string) {
     if (!account) {
         throw new ApiError(404, "Account not found");
     }
+    return account
 }
 
 export async function getUserAccount(

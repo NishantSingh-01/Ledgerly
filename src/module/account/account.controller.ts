@@ -19,7 +19,6 @@ export async function createAccountController(
             throw new ApiError(401, "Unauthorized");
         }
         const validation = createAccountSchema.safeParse(req.body);
-
         if (!validation.success) {
             throw new ApiError(
                 400,

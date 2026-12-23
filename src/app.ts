@@ -10,7 +10,7 @@ app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
 app.use("/api/v1/auth", authRoutes)
-app.use("/api/accounts", accountRoutes)
+app.use("/api/v1/account", accountRoutes)
 
 app.use(errorHandler)
 
