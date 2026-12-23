@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { createUser, findUserByEmail } from "./auth.repository.js";
+import { createUser, findUserByEmail, findUserById } from "./auth.repository.js";
 import type { LoginInput, RegisterInput } from "./auth.schema.js";
 import { AppError } from "../../utils/app-error.js";
 import env from "../../config/env.js";
@@ -57,4 +57,13 @@ export async function loginUser(input: LoginInput) {
         },
         token,
     };
+}
+export async function getCurrentUser(userId: string) {
+    const user = await findUserById(userId);
+
+    if (!user) {
+        throw new AppError(401, "User no longer exists");
+    }
+
+    return user;
 }

@@ -30,5 +30,21 @@ export async function findUserByEmail(email: string) {
 
     const result = await pool.query(query, [email]);
 
+    return result.rows[0] ?? null
+}
+
+export async function findUserById(userId: string) {
+    const query = `
+        SELECT
+            id,
+            email,
+            created_at
+        FROM users
+        WHERE id = $1
+        LIMIT 1;
+    `;
+
+    const result = await pool.query(query, [userId]);
+
     return result.rows[0] ?? null;
 }

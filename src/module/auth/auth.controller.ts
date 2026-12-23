@@ -1,18 +1,14 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { loginSchema, registerSchema } from "./auth.schema.js";
-import { loginUser, registerUser } from "./auth.service.js";
+import { getCurrentUser, loginUser, registerUser } from "./auth.service.js";
 import { AppError } from "../../utils/app-error.js";
 
-export async function register( req: Request,res: Response) {
+export async function register(req: Request, res: Response, next: NextFunction) {
     try {
         const validation = registerSchema.safeParse(req.body);
 
         if (!validation.success) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid input",
-                errors: validation.error.flatten(),
-            });
+            throw new AppError(400, "Invalid Schema")
         }
 
         const user = await registerUser(validation.data);
@@ -20,29 +16,14 @@ export async function register( req: Request,res: Response) {
         return res.status(201).json({
             success: true,
             message: "User registered successfully",
-            data: {
-                user,
-            },
+            data: { user },
         });
-
     } catch (error) {
-        console.error(error);
-
-        if (error instanceof AppError) {
-            return res.status(error.statusCode).json({
-                success: false,
-                message: error.message,
-            });
-        }
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error",
-        });
+        return next(error);
     }
 }
 
-export async function login(req: Request, res: Response) {
+export async function login(req: Request, res: Response, next: NextFunction) {
     try {
         const validation = loginSchema.safeParse(req.body);
 
@@ -62,18 +43,25 @@ export async function login(req: Request, res: Response) {
             data: result,
         });
     } catch (error) {
-        console.error(error);
+        return next(error);
+    }
+}
 
-        if (error instanceof AppError) {
-            return res.status(error.statusCode).json({
-                success: false,
-                message: error.message,
-            });
+export async function Getme(req: Request, res: Response, next: NextFunction) {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            throw new AppError(401, "Unauthorized");
         }
 
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error",
+        const userInfo = await getCurrentUser(userId);
+
+        return res.status(200).json({
+            success: true,
+            message: "User fetched successfully",
+            data: { userInfo },
         });
+    } catch (error) {
+        return next(error);
     }
 }
