@@ -1,12 +1,27 @@
-export class AppError extends Error {
+class ApiError extends Error {
+    statusCode: number
+    data: null
+    success: boolean
+    errors: any[]
+
     constructor(
-        public statusCode: number,
-        message: string
+        statusCode: number,
+        message = "Something went wrong",
+        errors: any[] = [],
+        stack = ""
     ) {
-        super(message);
+        super(message)
+        this.statusCode = statusCode
+        this.data = null
+        this.success = false
+        this.errors = errors
 
-        this.name = "AppError";
-
-        Error.captureStackTrace(this, this.constructor);
+        if (stack) {
+            this.stack = stack
+        } else {
+            Error.captureStackTrace(this, this.constructor)
+        }
     }
 }
+
+export { ApiError }

@@ -2,18 +2,20 @@ import { pool } from "../../config/database";
 
 
 interface CreateUserInput {
+    name:string;
     email: string;
     passwordHash: string;
 }
 
 export async function createUser(input: CreateUserInput) {
     const query = `
-        INSERT INTO users (email, password_hash)
-        VALUES ($1, $2)
-        RETURNING id, email, created_at;
+        INSERT INTO users (name ,email, password)
+        VALUES ($1, $2 , $3)
+        RETURNING id,name , email, created_at;
     `;
 
     const result = await pool.query(query, [
+        input.name,
         input.email,
         input.passwordHash,
     ]);
@@ -23,7 +25,7 @@ export async function createUser(input: CreateUserInput) {
 
 export async function findUserByEmail(email: string) {
     const query = `
-        SELECT id, email, password_hash
+        SELECT id, email, password
         FROM users
         WHERE email = $1;
     `;

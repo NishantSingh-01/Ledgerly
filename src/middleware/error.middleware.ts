@@ -1,23 +1,22 @@
-import type { Request, Response, NextFunction } from "express";
-import { AppError } from "../utils/app-error"
+import { Request, Response, NextFunction } from "express"
+import { ApiError } from "../utils/app-error"
 
-export function errorMiddleware(
-    error: unknown,
-    req: Request,
-    res: Response,
-    next: NextFunction
-) {
-    console.error(error);
-
-    if (error instanceof AppError) {
-        return res.status(error.statusCode).json({
-            success: false,
-            message: error.message,
-        });
+export function errorHandler(err: Error, req: Request, res: Response, next: NextFunction) {
+    if (err instanceof ApiError) {
+        return res.status(err.statusCode).json({
+            success: err.success,
+            message: err.message,
+            errors: err.errors,
+            data: err.data
+        })
     }
+
+    console.error(err) 
 
     return res.status(500).json({
         success: false,
-        message: "Internal server error",
-    });
+        message: "Internal Server Error",
+        errors: [],
+        data: null
+    })
 }

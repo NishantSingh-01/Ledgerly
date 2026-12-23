@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { AppError } from "../utils/app-error";
+import { ApiError } from "../utils/app-error";
 
 export function authMiddleware(
     req: Request,
@@ -11,7 +11,7 @@ export function authMiddleware(
         const authHeader = req.headers.authorization;
 
         if (!authHeader?.startsWith("Bearer ")) {
-            throw new AppError(401, "Authentication token missing");
+            throw new ApiError(401, "Authentication token missing");
         }
 
         const token = authHeader.split(" ")[1];
@@ -24,21 +24,21 @@ export function authMiddleware(
         });
 
         if (typeof decoded === "string" || typeof decoded.sub !== "string") {
-            throw new AppError(401, "Invalid authentication token");
+            throw new ApiError(401, "Invalid authentication token");
         }
 
         req.userId = decoded.sub;
 
         next();
     } catch (error) {
-        if (error instanceof AppError) return next(error);
+        if (error instanceof ApiError) return next(error);
 
         if (
             error instanceof jwt.TokenExpiredError ||
             error instanceof jwt.JsonWebTokenError ||
             error instanceof jwt.NotBeforeError
         ) {
-            return next(new AppError(401, "Invalid or expired token"));
+            return next(new ApiError(401, "Invalid or expired token"));
         }
 
         next(error);

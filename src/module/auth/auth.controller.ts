@@ -1,14 +1,18 @@
 import type { NextFunction, Request, Response } from "express";
 import { loginSchema, registerSchema } from "./auth.schema.js";
 import { getCurrentUser, loginUser, registerUser } from "./auth.service.js";
-import { AppError } from "../../utils/app-error.js";
+import { ApiError } from "../../utils/app-error.js";
 
 export async function register(req: Request, res: Response, next: NextFunction) {
     try {
         const validation = registerSchema.safeParse(req.body);
 
         if (!validation.success) {
-            throw new AppError(400, "Invalid Schema")
+            return res.status(400).json({
+                success: false,
+                message: "Invalid input",
+                errors: validation.error.flatten(),
+            });
         }
 
         const user = await registerUser(validation.data);
@@ -51,7 +55,7 @@ export async function Getme(req: Request, res: Response, next: NextFunction) {
     try {
         const userId = req.userId;
         if (!userId) {
-            throw new AppError(401, "Unauthorized");
+            throw new ApiError(401, "Unauthorized");
         }
 
         const userInfo = await getCurrentUser(userId);
