@@ -4,6 +4,7 @@ import {
     createUserAccount,
     getUserAccounts,
     getUserAccount,
+    getBalance,
 } from "./account.service.js";
 
 import { createAccountSchema } from "./account.schema.js";
@@ -80,13 +81,40 @@ export async function getAccountController(
         const account = await getUserAccount(
             accountId,
             req.userId
-        );
-
+        )
         return res.status(200).json({
             success: true,
             message: "Account fetched successfully",
             data: { account },
-        });
+        })
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getBalanceController(
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
+    try {
+        if (!req.userId) {
+            throw new ApiError(401, "Unauthorized");
+        }
+        const accountId = req.params.id;
+        if (typeof accountId !== "string" || !accountId) {
+            throw new ApiError(400, "Account id is required");
+        }
+
+        const balance = await getBalance(
+            accountId,
+            req.userId
+        )
+        return res.status(200).json({
+            success: true,
+            message: "Balance fetched successfully",
+            data: { balance },
+        })
     } catch (error) {
         next(error);
     }
