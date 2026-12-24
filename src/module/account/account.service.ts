@@ -4,6 +4,7 @@ import {
     createAccount,
     findAccountsByUserId,
     findAccountById,
+    findAccountBalance,
 } from "./account.repository.js";
 
 import type { CreateAccountInput } from "./account.schema.js";
@@ -37,6 +38,21 @@ export async function getUserAccount(
     if (!account) {
         throw new ApiError(404, "Account not found");
     }
-
     return account;
 }
+
+export async function getBalance(accountId: string,userId : string) {
+
+    const account = await findAccountById(accountId, userId);
+    if (!account) {
+        throw new ApiError(404, "Account not found");
+    }
+
+    const balance = await findAccountBalance(accountId);
+    return {
+        accountId: account.id,
+        currency: account.currency.trim(),
+        balance,
+    }
+}
+

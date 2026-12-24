@@ -62,3 +62,24 @@ export async function findAccountById(
 
     return result.rows[0] ?? null;
 }
+
+export async function findAccountBalance(accountId: string) {
+    const query = `
+        SELECT
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN direction = 'CREDIT' THEN amount
+                        WHEN direction = 'DEBIT' THEN -amount
+                    END
+                ),
+                0
+            ) AS balance
+        FROM ledger_entries
+        WHERE account_id = $1;
+    `;
+
+    const result = await pool.query(query, [accountId]);
+
+    return result.rows[0].balance;
+}
