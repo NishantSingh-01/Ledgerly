@@ -1,6 +1,3 @@
--- =====================================
--- 1. USERS
--- =====================================
 
 CREATE TABLE IF NOT EXISTS users (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -12,24 +9,22 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- =====================================
--- 2. ACCOUNT TYPES
--- =====================================
 
-CREATE TYPE account_type AS ENUM (
-    'USER',
-    'MERCHANT',
-    'SYSTEM',
-    'FEES',
-    'SUSPENSE'
-);
+DO $$ BEGIN
+    CREATE TYPE account_type AS ENUM (
+        'USER',
+        'MERCHANT',
+        'SYSTEM',
+        'FEES',
+        'SUSPENSE'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 
--- =====================================
--- 3. ACCOUNTS
--- =====================================
 
-CREATE TABLE accounts (
+CREATE TABLE IF NOT EXISTS accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     user_id UUID REFERENCES users(id),
@@ -52,19 +47,23 @@ CREATE TABLE accounts (
 -- 4. TRANSFER STATUS
 -- =====================================
 
-CREATE TYPE transfer_status AS ENUM (
-    'PENDING',
-    'POSTED',
-    'FAILED',
-    'REVERSED'
-);
+DO $$ BEGIN
+    CREATE TYPE transfer_status AS ENUM (
+        'PENDING',
+        'POSTED',
+        'FAILED',
+        'REVERSED'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 
 -- =====================================
 -- 5. TRANSFERS
 -- =====================================
 
-CREATE TABLE transfers (
+CREATE TABLE IF NOT EXISTS transfers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     from_account UUID NOT NULL REFERENCES accounts(id),
@@ -91,17 +90,21 @@ CREATE TABLE transfers (
 -- 6. LEDGER ENTRY DIRECTION
 -- =====================================
 
-CREATE TYPE ledger_direction AS ENUM (
-    'DEBIT',
-    'CREDIT'
-);
+DO $$ BEGIN
+    CREATE TYPE ledger_direction AS ENUM (
+        'DEBIT',
+        'CREDIT'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 
 -- =====================================
 -- 7. LEDGER ENTRIES
 -- =====================================
 
-CREATE TABLE ledger_entries (
+CREATE TABLE IF NOT EXISTS ledger_entries (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     transfer_id UUID NOT NULL REFERENCES transfers(id),
@@ -125,20 +128,20 @@ CREATE TABLE ledger_entries (
 -- 8. INDEXES
 -- =====================================
 
-CREATE INDEX idx_accounts_user_id
+CREATE INDEX IF NOT EXISTS idx_accounts_user_id
 ON accounts(user_id);
 
-CREATE INDEX idx_transfers_from_account
+CREATE INDEX IF NOT EXISTS idx_transfers_from_account
 ON transfers(from_account);
 
-CREATE INDEX idx_transfers_to_account
+CREATE INDEX IF NOT EXISTS idx_transfers_to_account
 ON transfers(to_account);
 
-CREATE INDEX idx_transfers_status
+CREATE INDEX IF NOT EXISTS idx_transfers_status
 ON transfers(status);
 
-CREATE INDEX idx_ledger_account_id
+CREATE INDEX IF NOT EXISTS idx_ledger_account_id
 ON ledger_entries(account_id);
 
-CREATE INDEX idx_ledger_transfer_id
+CREATE INDEX IF NOT EXISTS idx_ledger_transfer_id
 ON ledger_entries(transfer_id);
