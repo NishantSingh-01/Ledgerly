@@ -17,6 +17,5 @@ export const createTransferSchema = z.object({
         .default("INR"),
 });
 
-export type CreateTransferInput = z.infer<
-    typeof createTransferSchema
->;
+export type CreateTransferInput = z.infer<typeof createTransferSchema>
+
