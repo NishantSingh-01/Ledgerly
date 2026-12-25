@@ -43,9 +43,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 );
 
 
--- =====================================
--- 4. TRANSFER STATUS
--- =====================================
+
 
 DO $$ BEGIN
     CREATE TYPE transfer_status AS ENUM (
