@@ -253,6 +253,8 @@ export async function ReverseTransferService(transferId: string,
             await client.query("COMMIT")
             return existingReversal
         }
+
+        
         if (original.status !== "POSTED") {
             throw new ApiError(400,
                 "Only POSTED transfers can be reversed",

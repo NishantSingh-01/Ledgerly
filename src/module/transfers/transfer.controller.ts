@@ -3,8 +3,8 @@ import type {
     Response,
     NextFunction
 } from "express";
-import { createTransferSchema, getTransferSchema, listTransfersSchema } from "./transfer.schema.js";
-import { executeTransfer, listTransfersService } from "./transfer.service.js";
+import { createTransferSchema, getTransferSchema, listTransfersSchema, reverseTransferSchema } from "./transfer.schema.js";
+import { executeTransfer, listTransfersService, ReverseTransferService } from "./transfer.service.js";
 import { ApiError } from "../../utils/app-error.js";
 import { getTransferById } from "./transfer.repository.js";
 
@@ -15,7 +15,7 @@ export async function createTransferController(
 ) {
     try {
         if (!req.userId) {
-            throw new ApiError(   401,  "Unauthorized" )
+            throw new ApiError(401, "Unauthorized")
         }
         const parsed = createTransferSchema.safeParse(
             req.body
@@ -126,3 +126,43 @@ export async function listTransfersController(
     }
 }
 
+export async function reverseTransferController(
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
+    try {
+        const validation = reverseTransferSchema.safeParse(req.params);
+
+        if (!validation.success) {
+            res.status(400).json({
+                success: false,
+                message: "Invalid transfer ID",
+                errors: validation.error.flatten()
+            });
+            return;
+        }
+
+        if (!req.userId) {
+            res.status(401).json({
+                success: false,
+                message: "Unauthorized"
+            });
+            return;
+        }
+
+        const reversal = await ReverseTransferService(
+            validation.data.id,
+            req.userId
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Transfer reversed successfully",
+            data: reversal
+        });
+
+    } catch (error) {
+        next(error);
+    }
+}
