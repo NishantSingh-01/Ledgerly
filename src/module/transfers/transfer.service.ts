@@ -1,5 +1,5 @@
 import type { CreateTransferInput } from "./transfer.schema.js";
-import { findTransfersByUser } from "./transfer.repository";
+import { createReversalTransfer, findReversalByOriginalId, findTransferForUpdate, findTransfersByUser, markOriginalTransferReversed } from "./transfer.repository";
 import {
     lockAccounts,
     getAccountBalance,
@@ -169,7 +169,7 @@ export async function getTransferByIdService(
     );
 
     if (!transfer) {
-        throw new ApiError(404,"Transfer not found");
+        throw new ApiError(404, "Transfer not found");
     }
 
     return transfer;
@@ -188,8 +188,8 @@ export async function listTransfersService(
         limit,
         offset
     );
-    if(transfers.length===0) {
-         throw new ApiError(404,"Transfer not found");
+    if (transfers.length === 0) {
+        throw new ApiError(404, "Transfer not found");
     }
 
     return {
@@ -200,4 +200,125 @@ export async function listTransfersService(
             hasMore: transfers.length === limit
         }
     };
+}
+
+export async function ReverseTransferService(transferId: string,
+    userId: string) {
+
+    const client = await pool.connect()
+    try {
+        await client.query("BEGIN")
+
+        const original = await findTransferForUpdate(client, transferId)
+        if (!original) {
+            throw new ApiError(404, "Transfer not found");
+        }
+
+        const accounts = await lockAccounts(client, [
+            original.from_account,
+            original.to_account
+        ])
+
+        if (accounts.length !== 2) {
+            throw new ApiError(404, "Transfer accounts not found")
+        }
+
+        const sender = accounts.find(
+            account => account.id === original.from_account
+        );
+        const receiver = accounts.find(
+            account => account.id === original.to_account
+        );
+        if (!sender || !receiver) {
+            throw new ApiError(400, "Invalid transfer accounts");
+        }
+
+        if (sender.user_id !== userId) {
+            throw new ApiError(403
+                , "You are not authorized to reverse this transfer")
+        }
+
+        if (original.status === "REVERSED") {
+            const existingReversal = await findReversalByOriginalId(
+                client,
+                original.id
+            );
+
+            if (!existingReversal) {
+                throw new ApiError(500,
+                    "Original transfer is reversed but reversal record is missing"
+                )
+            }
+
+            await client.query("COMMIT")
+            return existingReversal
+        }
+        if (original.status !== "POSTED") {
+            throw new ApiError(400,
+                "Only POSTED transfers can be reversed",
+            );
+        }
+
+        const receiverBalance = await getAccountBalance(
+            client,
+            original.to_account
+        );
+
+        const amount = BigInt(original.amount);
+
+        if (receiverBalance < amount) {
+            throw new ApiError(400,
+                "Receiver has insufficient balance for reversal")
+        }
+        const reversal = await createReversalTransfer(
+            client,
+            original
+        )
+
+        await createLedgerEntry(
+            client,
+            reversal.id,
+            original.to_account,
+            "DEBIT",
+            amount.toString(),
+            1
+        );
+
+        await createLedgerEntry(
+            client,
+            reversal.id,
+            original.from_account,
+            "CREDIT",
+            amount.toString(),
+            2
+        )
+        const postedReversal = await markTransferPosted(
+            client,
+            reversal.id
+        );
+
+        const reversedOriginal = await markOriginalTransferReversed(
+            client,
+            original.id
+        )
+        if (!reversedOriginal) {
+            throw new ApiError(409,
+                "Could not mark original transfer as REVERSED"
+            );
+        }
+        await client.query("COMMIT");
+
+        return {
+            originalTransferId: original.id,
+            originalStatus: reversedOriginal.status,
+            reversalTransfer: postedReversal
+        };
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+        client.release();
+    }
 }
