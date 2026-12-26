@@ -15,7 +15,11 @@ export const createTransferSchema = z.object({
         .length(3)
         .toUpperCase()
         .default("INR"),
-});
+})
+export const getTransferSchema = z.object({
+    id: z.string().uuid("Invalid transfer ID")
+})
 
+export type CreateGetTraferInput = z.infer<typeof getTransferSchema>
 export type CreateTransferInput = z.infer<typeof createTransferSchema>
 
