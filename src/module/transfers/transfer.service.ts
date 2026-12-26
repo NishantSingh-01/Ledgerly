@@ -188,6 +188,9 @@ export async function listTransfersService(
         limit,
         offset
     );
+    if(transfers.length===0) {
+         throw new ApiError(404,"Transfer not found");
+    }
 
     return {
         transfers,

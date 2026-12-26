@@ -19,7 +19,12 @@ export const createTransferSchema = z.object({
 export const getTransferSchema = z.object({
     id: z.string().uuid("Invalid transfer ID")
 })
+export const listTransfersSchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10)
+})
 
 export type CreateGetTraferInput = z.infer<typeof getTransferSchema>
 export type CreateTransferInput = z.infer<typeof createTransferSchema>
+export type ListTransferInput = z.infer<typeof listTransfersSchema>
 

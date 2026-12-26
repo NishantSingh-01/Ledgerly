@@ -3,8 +3,8 @@ import type {
     Response,
     NextFunction
 } from "express";
-import { createTransferSchema, getTransferSchema } from "./transfer.schema.js";
-import { executeTransfer } from "./transfer.service.js";
+import { createTransferSchema, getTransferSchema, listTransfersSchema } from "./transfer.schema.js";
+import { executeTransfer, listTransfersService } from "./transfer.service.js";
 import { ApiError } from "../../utils/app-error.js";
 import { getTransferById } from "./transfer.repository.js";
 
@@ -81,3 +81,48 @@ export async function getTransferByIdController(
         next(error);
     }
 }
+
+export async function listTransfersController(
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
+    try {
+        const validation = listTransfersSchema.safeParse(req.query);
+
+        if (!validation.success) {
+            res.status(400).json({
+                success: false,
+                message: "Invalid pagination parameters",
+                errors: validation.error.flatten()
+            });
+            return;
+        }
+
+        if (!req.userId) {
+            res.status(401).json({
+                success: false,
+                message: "Unauthorized"
+            });
+            return;
+        }
+
+        const { page, limit } = validation.data;
+
+        const result = await listTransfersService(
+            req.userId,
+            page,
+            limit
+        );
+
+        res.status(200).json({
+            success: true,
+            data: result.transfers,
+            pagination: result.pagination
+        });
+
+    } catch (error) {
+        next(error);
+    }
+}
+
