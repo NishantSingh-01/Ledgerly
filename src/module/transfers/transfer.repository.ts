@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { pool } from "../../config/database";
-import { Account , TransferDetails, LedgerEntry, TransferListItem} from "./transfer.types";
+import { Account , TransferDetails, LedgerEntry, TransferListItem,TransferForReversal} from "./transfer.types";
 
 
 export async function lockAccounts(
@@ -48,7 +48,7 @@ export async function getAccountBalance(
         JOIN transfers t
             ON t.id = le.transfer_id
         WHERE le.account_id = $1
-          AND t.status = 'POSTED'
+          AND t.status IN ('POSTED', 'REVERSED')
         `,
         [accountId]
     );
@@ -248,4 +248,92 @@ export async function findTransfersByUser(
     );
 
     return result.rows;
+}
+
+
+export async function findTransferForUpdate(
+    client: PoolClient,
+    transferId: string
+) {
+    const result = await client.query<TransferForReversal>(
+        `
+        SELECT
+            id,
+            from_account,
+            to_account,
+            amount::text,
+            currency,
+            status,
+            reversal_of_transfer_id
+        FROM transfers
+        WHERE id = $1
+        FOR UPDATE
+        `,
+        [transferId]
+    )
+
+    return result.rows[0] ?? null;
+}
+
+export async function createReversalTransfer(
+    client: PoolClient,
+    original: TransferForReversal
+) {
+    const result = await client.query(
+        `
+        INSERT INTO transfers (
+            from_account,
+            to_account,
+            amount,
+            currency,
+            status,
+            reversal_of_transfer_id
+        )
+        VALUES ($1, $2, $3, $4, 'PENDING', $5)
+        RETURNING *
+        `,
+        [
+            original.to_account,
+            original.from_account,
+            original.amount,
+            original.currency,
+            original.id
+        ]
+    );
+
+    return result.rows[0];
+}
+
+export async function findReversalByOriginalId(
+    client: PoolClient,
+    originalTransferId: string
+) {
+    const result = await client.query(
+        `
+        SELECT *
+        FROM transfers
+        WHERE reversal_of_transfer_id = $1
+        `,
+        [originalTransferId]
+    );
+
+    return result.rows[0] ?? null;
+}
+
+export async function markOriginalTransferReversed(
+    client: PoolClient,
+    transferId: string
+) {
+    const result = await client.query(
+        `
+        UPDATE transfers
+        SET status = 'REVERSED'
+        WHERE id = $1
+          AND status = 'POSTED'
+        RETURNING id, status
+        `,
+        [transferId]
+    );
+
+    return result.rows[0] ?? null;
 }

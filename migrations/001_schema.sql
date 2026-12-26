@@ -57,9 +57,6 @@ EXCEPTION
 END $$;
 
 
--- =====================================
--- 5. TRANSFERS
--- =====================================
 
 CREATE TABLE IF NOT EXISTS transfers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -84,10 +81,6 @@ CREATE TABLE IF NOT EXISTS transfers (
 );
 
 
--- =====================================
--- 6. LEDGER ENTRY DIRECTION
--- =====================================
-
 DO $$ BEGIN
     CREATE TYPE ledger_direction AS ENUM (
         'DEBIT',
@@ -96,11 +89,6 @@ DO $$ BEGIN
 EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
-
-
--- =====================================
--- 7. LEDGER ENTRIES
--- =====================================
 
 CREATE TABLE IF NOT EXISTS ledger_entries (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

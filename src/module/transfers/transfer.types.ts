@@ -48,3 +48,13 @@ export interface TransferListItem {
         account_type: string;
     };
 }
+
+export interface TransferForReversal {
+    id: string;
+    from_account: string;
+    to_account: string;
+    amount: string;
+    currency: string;
+    status: string;
+    reversal_of_transfer_id: string | null;
+}

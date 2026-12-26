@@ -24,7 +24,12 @@ export const listTransfersSchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(10)
 })
 
+export const reverseTransferSchema = z.object({
+    id: z.string().uuid("Invalid transfer ID")
+})
+
 export type CreateGetTraferInput = z.infer<typeof getTransferSchema>
 export type CreateTransferInput = z.infer<typeof createTransferSchema>
 export type ListTransferInput = z.infer<typeof listTransfersSchema>
+export type ReversalTransferInput = z.infer<typeof reverseTransferSchema>
 
