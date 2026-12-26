@@ -1,4 +1,5 @@
 import type { CreateTransferInput } from "./transfer.schema.js";
+import { findTransfersByUser } from "./transfer.repository";
 import {
     lockAccounts,
     getAccountBalance,
@@ -172,4 +173,28 @@ export async function getTransferByIdService(
     }
 
     return transfer;
+}
+
+
+export async function listTransfersService(
+    userId: string,
+    page: number,
+    limit: number
+) {
+    const offset = (page - 1) * limit;
+
+    const transfers = await findTransfersByUser(
+        userId,
+        limit,
+        offset
+    );
+
+    return {
+        transfers,
+        pagination: {
+            page,
+            limit,
+            hasMore: transfers.length === limit
+        }
+    };
 }
