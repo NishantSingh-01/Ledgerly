@@ -3,9 +3,10 @@ import type {
     Response,
     NextFunction
 } from "express";
-import { createTransferSchema } from "./transfer.schema.js";
+import { createTransferSchema, getTransferSchema } from "./transfer.schema.js";
 import { executeTransfer } from "./transfer.service.js";
 import { ApiError } from "../../utils/app-error.js";
+import { getTransferById } from "./transfer.repository.js";
 
 export async function createTransferController(
     req: Request,
@@ -33,6 +34,46 @@ export async function createTransferController(
         return res.status(201).json({
             success: true,
             message: "Transfer completed successfully",
+            data: transfer
+        });
+
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getTransferByIdController(
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
+    try {
+        const validation = getTransferSchema.safeParse(req.params);
+
+        if (!validation.success) {
+            res.status(400).json({
+                success: false,
+                message: "Invalid transfer ID",
+                errors: validation.error.flatten()
+            });
+            return;
+        }
+
+        if (!req.userId) {
+            res.status(401).json({
+                success: false,
+                message: "Unauthorized"
+            });
+            return;
+        }
+
+        const transfer = await getTransferById(
+            validation.data.id,
+            req.userId
+        );
+
+        res.status(200).json({
+            success: true,
             data: transfer
         });
 

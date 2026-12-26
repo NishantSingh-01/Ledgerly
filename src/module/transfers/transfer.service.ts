@@ -4,7 +4,8 @@ import {
     getAccountBalance,
     createTransfer,
     createLedgerEntry,
-    markTransferPosted
+    markTransferPosted,
+    getTransferById
 } from "./transfer.repository.js";
 import { ApiError } from "../../utils/app-error.js";
 import { pool } from "../../config/database.js";
@@ -156,4 +157,19 @@ export async function executeTransfer(
     } finally {
         client.release();
     }
+}
+export async function getTransferByIdService(
+    transferId: string,
+    userId: string
+) {
+    const transfer = await getTransferById(
+        transferId,
+        userId
+    );
+
+    if (!transfer) {
+        throw new ApiError(404,"Transfer not found");
+    }
+
+    return transfer;
 }
