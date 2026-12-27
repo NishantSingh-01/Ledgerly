@@ -58,3 +58,9 @@ export interface TransferForReversal {
     status: string;
     reversal_of_transfer_id: string | null;
 }
+export interface TransferRequest {
+    fromAccountId: string;
+    toAccountId: string;
+    amount: number;
+    currency: string;
+}
