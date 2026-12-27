@@ -14,9 +14,19 @@ export async function createTransferController(
     next: NextFunction
 ) {
     try {
-        if (!req.userId) {
-            throw new ApiError(401, "Unauthorized")
+
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (
+            typeof idempotencyKey !== "string" ||
+            idempotencyKey.trim().length === 0 ||
+            idempotencyKey.length > 255
+        ) {
+            throw new ApiError(
+                400,
+                "Valid Idempotency-Key header is required"
+            );
         }
+
         const parsed = createTransferSchema.safeParse(
             req.body
         )
@@ -26,9 +36,14 @@ export async function createTransferController(
                 parsed.error.issues[0]?.message ?? "Invalid request"
             );
         }
+        if (!req.userId) {
+            throw new ApiError(401, "Unauthorized")
+        }
+
         const transfer = await executeTransfer(
             req.userId,
-            parsed.data
+            parsed.data,
+            idempotencyKey
         )
 
         return res.status(201).json({

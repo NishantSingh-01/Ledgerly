@@ -10,11 +10,13 @@ import {
 } from "./transfer.repository.js";
 import { ApiError } from "../../utils/app-error.js";
 import { pool } from "../../config/database.js";
-
+import { generateRequestHash } from "./idempotency.util.js";
+import { reserveIdempotencyKey, linkIdempotencyToTransfer } from "./idempotency.repository.js";
 
 export async function executeTransfer(
     userId: string,
-    input: CreateTransferInput
+    input: CreateTransferInput,
+    idempotencyKey: string
 ) {
     const { fromAccountId, toAccountId, amount, currency } = input;
 
@@ -32,6 +34,28 @@ export async function executeTransfer(
     try {
         await client.query("BEGIN");
         transactionStarted = true
+
+        const requestHash = generateRequestHash(input);
+        const idempotency = await reserveIdempotencyKey(
+            client,
+            userId,
+            idempotencyKey,
+            requestHash
+        )
+        if (!idempotency.created) {
+            if (idempotency.record.request_hash !== requestHash) {
+                throw new ApiError(
+                    409,
+                    "Idempotency key already used with a different request"
+                );
+            }
+            if (!idempotency.record.transfer_id) {
+                throw new ApiError(
+                    409,
+                    "Idempotency request has no associated transfer"
+                );
+            }
+        }
 
 
         const accounts = await lockAccounts(
@@ -133,6 +157,11 @@ export async function executeTransfer(
                 "Unable to post transfer"
             );
         }
+        await linkIdempotencyToTransfer(
+            client,
+            idempotency.record.id,
+            transfer.id
+        )
 
 
         await client.query("COMMIT");
@@ -153,7 +182,6 @@ export async function executeTransfer(
         if (transactionStarted) {
             await client.query("ROLLBACK");
         }
-
         throw error;
 
     } finally {
