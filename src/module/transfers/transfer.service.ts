@@ -12,6 +12,10 @@ import { ApiError } from "../../utils/app-error.js";
 import { pool } from "../../config/database.js";
 import { generateRequestHash } from "./idempotency.util.js";
 import { reserveIdempotencyKey, linkIdempotencyToTransfer } from "./idempotency.repository.js";
+import { findTransferByIdWithClient } from "./transfer.repository.js";
+
+
+
 
 export async function executeTransfer(
     userId: string,
@@ -55,6 +59,19 @@ export async function executeTransfer(
                     "Idempotency request has no associated transfer"
                 );
             }
+            const existingTransfer = await findTransferByIdWithClient(
+                client,
+                idempotency.record.transfer_id,
+                userId
+            );
+            if (!existingTransfer) {
+                throw new ApiError(
+                    404,
+                    "Previously created transfer not found"
+                );
+            }
+            await client.query("COMMIT");
+            return existingTransfer;
         }
 
 

@@ -337,3 +337,57 @@ export async function markOriginalTransferReversed(
 
     return result.rows[0] ?? null;
 }
+
+export async function findTransferByIdWithClient(
+    client: PoolClient,
+    transferId: string,
+    userId: string
+) {
+    const transferResult = await client.query(
+        `
+        SELECT
+            t.*,
+            json_build_object(
+                'id', sender.id,
+                'userId', sender.user_id,
+                'accountType', sender.account_type
+            ) AS sender,
+            json_build_object(
+                'id', receiver.id,
+                'userId', receiver.user_id,
+                'accountType', receiver.account_type
+            ) AS receiver
+        FROM transfers t
+        JOIN accounts sender
+            ON sender.id = t.from_account
+        JOIN accounts receiver
+            ON receiver.id = t.to_account
+        WHERE t.id = $1
+          AND (
+              sender.user_id = $2
+              OR receiver.user_id = $2
+          )
+        `,
+        [transferId, userId]
+    );
+
+    const transfer = transferResult.rows[0];
+    if (!transfer) {
+        return null;
+    }
+
+    const entriesResult = await client.query(
+        `
+        SELECT *
+        FROM ledger_entries
+        WHERE transfer_id = $1
+        ORDER BY sequence_number ASC
+        `,
+        [transferId]
+    );
+
+    return {
+        ...transfer,
+        entries: entriesResult.rows
+    };
+}
