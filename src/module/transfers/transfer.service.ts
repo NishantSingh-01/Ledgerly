@@ -13,7 +13,7 @@ import { pool } from "../../config/database.js";
 import { generateRequestHash } from "./idempotency.util.js";
 import { reserveIdempotencyKey, linkIdempotencyToTransfer } from "./idempotency.repository.js";
 import { findTransferByIdWithClient } from "./transfer.repository.js";
-
+import { createAuditLog } from "../audit/audit.repository.js";
 
 
 
@@ -174,13 +174,24 @@ export async function executeTransfer(
                 "Unable to post transfer"
             );
         }
+
+        await createAuditLog(client, {
+            userId,
+            action: "TRANSFER_CREATED",
+            entityType: "TRANSFER",
+            entityId: transfer.id,
+            metadata: {
+                fromAccountId: input.fromAccountId,
+                toAccountId: input.toAccountId,
+                amount: input.amount,
+                currency: input.currency
+            }
+        })
         await linkIdempotencyToTransfer(
             client,
             idempotency.record.id,
             transfer.id
         )
-
-
         await client.query("COMMIT");
         transactionStarted = false;
 
@@ -246,7 +257,6 @@ export async function listTransfersService(
     };
 }
 
-//x y z
 export async function ReverseTransferService(transferId: string,
     userId: string) {
 
@@ -361,6 +371,21 @@ export async function ReverseTransferService(transferId: string,
                 "Could not mark original transfer as REVERSED"
             );
         }
+        await createAuditLog(client, {
+            userId,
+            action: "TRANSFER_REFUNDED",
+            entityType: "TRANSFER",
+            entityId: original.id,
+            metadata: {
+                originalTransferId: original.id,
+                reversalTransferId: reversal.id,
+                fromAccountId: original.to_account,
+                toAccountId: original.from_account,
+                amount: original.amount,
+                currency: original.currency
+            }
+        });
+
         await client.query("COMMIT");
 
         return {
