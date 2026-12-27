@@ -220,8 +220,6 @@ export async function getTransferByIdService(
 
     return transfer;
 }
-
-
 export async function listTransfersService(
     userId: string,
     page: number,
@@ -248,6 +246,7 @@ export async function listTransfersService(
     };
 }
 
+//x y z
 export async function ReverseTransferService(transferId: string,
     userId: string) {
 
@@ -275,13 +274,21 @@ export async function ReverseTransferService(transferId: string,
         const receiver = accounts.find(
             account => account.id === original.to_account
         );
+
         if (!sender || !receiver) {
             throw new ApiError(400, "Invalid transfer accounts");
         }
-
-        if (sender.user_id !== userId) {
-            throw new ApiError(403
-                , "You are not authorized to reverse this transfer")
+        if (receiver.user_id !== userId) {
+            throw new ApiError(
+                403,
+                "Only the receiver can initiate a refund"
+            );
+        }
+        if (original.reversal_of_transfer_id !== null) {
+            throw new ApiError(
+                400,
+                "A refund transaction cannot be reversed"
+            );
         }
 
         if (original.status === "REVERSED") {
