@@ -2,8 +2,8 @@ import express from 'express';
 import { Request, Response, NextFunction } from 'express';
 import authRoutes from "./module/auth/auth.routes"
 import { errorHandler } from './middleware/error.middleware';
-import accountRoutes from "../src/module/account/account.routes";
-import transferRoutes from "../src/module/transfers/transfer.routes"
+import accountRoutes from "./module/account/account.routes";
+import transferRoutes from "./module/transfers/transfer.routes"
 
 const app = express();
 
