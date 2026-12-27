@@ -9,7 +9,7 @@ dotenv.config();
 app.get('/healthz', (_req: Request, res: Response) => {
     res.status(200).json({
         status: 'ok',
-        service: 'ledgerly'
+        service: 'ledgerly is Running 〰️'
     })
 })
 
