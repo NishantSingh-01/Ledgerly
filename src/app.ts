@@ -4,6 +4,7 @@ import authRoutes from "./module/auth/auth.routes"
 import { errorHandler } from './middleware/error.middleware';
 import accountRoutes from "./module/account/account.routes";
 import transferRoutes from "./module/transfers/transfer.routes"
+import auditRoutes from "./module/audit/audit.routes"
 
 const app = express();
 
@@ -13,6 +14,7 @@ app.use(express.urlencoded({ extended: true }))
 app.use("/api/v1/auth", authRoutes)
 app.use("/api/v1/account", accountRoutes)
 app.use("/api/v1/transfer", transferRoutes)
+app.use("/api/v1/audit", auditRoutes)
 
 app.use(errorHandler)
 

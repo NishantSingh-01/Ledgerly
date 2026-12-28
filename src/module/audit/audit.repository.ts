@@ -51,7 +51,7 @@ export async function createAuditLog(
     return result.rows[0];
 }
 
-export async function findAuditLogsByUser(
+export async function findAuditLogsByUser_Personal(
     userId: string,
     limit: number,
     offset: number
@@ -82,6 +82,82 @@ export async function findAuditLogsByUser(
         `,
         [userId]
     )
+
+    return {
+        logs: result.rows,
+        total: Number(countResult.rows[0].total)
+    };
+}
+
+export async function findAuditLogsByUser(
+    userId: string,
+    limit: number,
+    offset: number
+) {
+    const result = await pool.query(
+        `
+        SELECT
+            al.id,
+            al.action,
+            al.entity_type,
+            al.entity_id,
+            al.metadata,
+            al.ip_address,
+            al.created_at
+        FROM audit_logs al
+        WHERE
+            al.user_id = $1
+
+            OR (
+                al.entity_type = 'TRANSFER'
+                AND EXISTS (
+                    SELECT 1
+                    FROM transfers t
+                    JOIN accounts sender
+                        ON sender.id = t.from_account
+                    JOIN accounts receiver
+                        ON receiver.id = t.to_account
+                    WHERE
+                        t.id = al.entity_id
+                        AND (
+                            sender.user_id = $1
+                            OR receiver.user_id = $1
+                        )
+                )
+            )
+        ORDER BY al.created_at DESC, al.id DESC
+        LIMIT $2 OFFSET $3
+        `,
+        [userId, limit, offset]
+    );
+
+    const countResult = await pool.query<{ total: string }>(
+        `
+        SELECT COUNT(*) AS total
+        FROM audit_logs al
+        WHERE
+            al.user_id = $1
+
+            OR (
+                al.entity_type = 'TRANSFER'
+                AND EXISTS (
+                    SELECT 1
+                    FROM transfers t
+                    JOIN accounts sender
+                        ON sender.id = t.from_account
+                    JOIN accounts receiver
+                        ON receiver.id = t.to_account
+                    WHERE
+                        t.id = al.entity_id
+                        AND (
+                            sender.user_id = $1
+                            OR receiver.user_id = $1
+                        )
+                )
+            )
+        `,
+        [userId]
+    );
 
     return {
         logs: result.rows,
