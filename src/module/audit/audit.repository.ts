@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { pool } from "../../config/database";
 
 interface CreateAuditLogInput {
     userId: string | null;
@@ -48,4 +49,42 @@ export async function createAuditLog(
     );
 
     return result.rows[0];
+}
+
+export async function findAuditLogsByUser(
+    userId: string,
+    limit: number,
+    offset: number
+) {
+    const result = await pool.query(
+        `
+        SELECT
+            id,
+            action,
+            entity_type,
+            entity_id,
+            metadata,
+            ip_address,
+            created_at
+        FROM audit_logs
+        WHERE user_id = $1
+        ORDER BY created_at DESC, id DESC
+        LIMIT $2 OFFSET $3
+        `,
+        [userId, limit, offset]
+    )
+
+    const countResult = await pool.query<{ total: string }>(
+        `
+        SELECT COUNT(*) AS total
+        FROM audit_logs
+        WHERE user_id = $1
+        `,
+        [userId]
+    )
+
+    return {
+        logs: result.rows,
+        total: Number(countResult.rows[0].total)
+    };
 }
