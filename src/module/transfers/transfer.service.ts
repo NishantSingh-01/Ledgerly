@@ -17,6 +17,8 @@ import { createAuditLog } from "../audit/audit.repository.js";
 import { calculateRisk } from "../risk/risk.engine.js";
 import { createRiskAssessment } from "../risk/risk.repository.js";
 import { markTransferFailed } from "./transfer.repository.js";
+import { getAvailableBalance } from "../account/account.repository.js";
+import { createAccountHold } from "../account-hold/account-hold.repository.js";
 
 
 
@@ -129,7 +131,7 @@ export async function executeTransfer(
         const transferAmount = BigInt(amount);
 
 
-        const balance = await getAccountBalance(
+        const balance = await getAvailableBalance(
             client,
             fromAccountId
         );
@@ -164,6 +166,11 @@ export async function executeTransfer(
             if (!failedTransfer) {
                 throw new ApiError(500, "Unable to mark transfer as FAILED");
             }
+            await linkIdempotencyToTransfer(
+                client,
+                idempotency.record.id,
+                transfer.id
+            );
             await createAuditLog(client, {
                 userId,
                 action: "TRANSFER_BLOCKED_BY_RISK",
@@ -177,11 +184,6 @@ export async function executeTransfer(
                     currency: input.currency
                 }
             })
-            await linkIdempotencyToTransfer(
-                client,
-                idempotency.record.id,
-                transfer.id
-            );
 
             await client.query("COMMIT");
 
@@ -194,6 +196,19 @@ export async function executeTransfer(
             };
         }
         if (riskAssessment.decision === "REVIEW") {
+
+            const hold = await createAccountHold(
+                client,
+                transfer.id,
+                input.fromAccountId,
+                input.amount
+            );
+
+            await linkIdempotencyToTransfer(
+                client,
+                idempotency.record.id,
+                transfer.id
+            );
             await createAuditLog(client, {
                 userId,
                 action: "TRANSFER_SENT_FOR_REVIEW",
@@ -201,18 +216,12 @@ export async function executeTransfer(
                 entityId: transfer.id,
                 metadata: {
                     riskScore: riskAssessment.riskScore,
-                    riskDecision: riskAssessment.decision,
                     riskFactors: riskAssessment.riskFactors,
+                    holdId: hold.id,
                     amount: input.amount,
                     currency: input.currency
                 }
-            });
-
-            await linkIdempotencyToTransfer(
-                client,
-                idempotency.record.id,
-                transfer.id
-            );
+            })
             await client.query("COMMIT");
 
             return {

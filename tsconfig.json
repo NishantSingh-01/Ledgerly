@@ -15,8 +15,12 @@
     "sourceMap": true,
     "incremental": true
   },
+  "files": [
+    "src/types/express.d.ts"
+  ],
   "include": [
     "src/**/*.ts",
+    "src/**/*.d.ts",
     "src/instrumentation.ts"
   ],
   "exclude": [

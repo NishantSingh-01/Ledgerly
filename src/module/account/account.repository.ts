@@ -1,4 +1,7 @@
+import { PoolClient } from "pg";
 import { pool } from "../../config/database";
+import { getAccountBalance } from "../transfers/transfer.repository";
+import { getActiveHoldTotal } from "../account-hold/account-hold.repository";
 
 interface CreateAccountInput {
     userId: string;
@@ -82,4 +85,22 @@ export async function findAccountBalance(accountId: string) {
     const result = await pool.query(query, [accountId]);
 
     return result.rows[0].balance;
+}
+
+export async function getAvailableBalance(
+    client: PoolClient,
+    accountId: string
+): Promise<bigint> {
+
+    const ledgerBalance = await getAccountBalance(
+        client,
+        accountId
+    );
+
+    const activeHolds = await getActiveHoldTotal(
+        client,
+        accountId
+    );
+
+    return BigInt(ledgerBalance) - BigInt(activeHolds);
 }
