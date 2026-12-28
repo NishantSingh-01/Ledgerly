@@ -391,3 +391,21 @@ export async function findTransferByIdWithClient(
         entries: entriesResult.rows
     };
 }
+
+export async function markTransferFailed(
+    client: PoolClient,
+    transferId: string
+) {
+    const result = await client.query(
+        `
+        UPDATE transfers
+        SET status = 'FAILED'
+        WHERE id = $1
+          AND status = 'PENDING'
+        RETURNING *
+        `,
+        [transferId]
+    );
+
+    return result.rows[0] ?? null;
+}

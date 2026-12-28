@@ -14,6 +14,9 @@ import { generateRequestHash } from "./idempotency.util.js";
 import { reserveIdempotencyKey, linkIdempotencyToTransfer } from "./idempotency.repository.js";
 import { findTransferByIdWithClient } from "./transfer.repository.js";
 import { createAuditLog } from "../audit/audit.repository.js";
+import { calculateRisk } from "../risk/risk.engine.js";
+import { createRiskAssessment } from "../risk/risk.repository.js";
+import { markTransferFailed } from "./transfer.repository.js";
 
 
 
@@ -146,6 +149,83 @@ export async function executeTransfer(
             currency
         );
 
+        // risk Engine
+        const riskAssessment = calculateRisk({
+            amount: input.amount,
+            currency: input.currency
+        });
+        await createRiskAssessment(client, transfer.id, riskAssessment)
+
+        if (riskAssessment.decision === "BLOCK") {
+            const failedTransfer = await markTransferFailed(
+                client,
+                transfer.id
+            )
+            if (!failedTransfer) {
+                throw new ApiError(500, "Unable to mark transfer as FAILED");
+            }
+            await createAuditLog(client, {
+                userId,
+                action: "TRANSFER_BLOCKED_BY_RISK",
+                entityType: "TRANSFER",
+                entityId: transfer.id,
+                metadata: {
+                    riskScore: riskAssessment.riskScore,
+                    riskDecision: riskAssessment.decision,
+                    riskFactors: riskAssessment.riskFactors,
+                    amount: input.amount,
+                    currency: input.currency
+                }
+            })
+            await linkIdempotencyToTransfer(
+                client,
+                idempotency.record.id,
+                transfer.id
+            );
+
+            await client.query("COMMIT");
+
+            return {
+                transferId: transfer.id,
+                status: "FAILED",
+                riskDecision: "BLOCK",
+                riskScore: riskAssessment.riskScore,
+                message: "Transfer blocked by risk assessment"
+            };
+        }
+        if (riskAssessment.decision === "REVIEW") {
+            await createAuditLog(client, {
+                userId,
+                action: "TRANSFER_SENT_FOR_REVIEW",
+                entityType: "TRANSFER",
+                entityId: transfer.id,
+                metadata: {
+                    riskScore: riskAssessment.riskScore,
+                    riskDecision: riskAssessment.decision,
+                    riskFactors: riskAssessment.riskFactors,
+                    amount: input.amount,
+                    currency: input.currency
+                }
+            });
+
+            await linkIdempotencyToTransfer(
+                client,
+                idempotency.record.id,
+                transfer.id
+            );
+            await client.query("COMMIT");
+
+            return {
+                transferId: transfer.id,
+                status: "PENDING",
+                riskDecision: "REVIEW",
+                riskScore: riskAssessment.riskScore,
+                message: "Transfer is awaiting manual review"
+            };
+        }
+
+
+        //ledger creating
         await createLedgerEntry(
             client,
             transfer.id,
@@ -175,6 +255,8 @@ export async function executeTransfer(
             );
         }
 
+
+        //audit section
         await createAuditLog(client, {
             userId,
             action: "TRANSFER_CREATED",
@@ -256,7 +338,6 @@ export async function listTransfersService(
         }
     };
 }
-
 export async function ReverseTransferService(transferId: string,
     userId: string) {
 
