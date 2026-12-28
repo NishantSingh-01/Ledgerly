@@ -11,6 +11,24 @@ A double-entry financial ledger backend built with Node.js, TypeScript, Express 
 - **Validation:** Zod
 - **Authentication:** JWT (`jsonwebtoken`) + password hashing (`bcryptjs`)
 
+## System Flow
+
+```mermaid
+flowchart TD
+    A["Client Request (Bearer JWT)"] --> B["Auth Middleware"]
+    B --> C["Zod Request Validation"]
+    C --> D["Idempotency Key Check"]
+    D -->|Existing Key| E["Return Cached Response"]
+    D -->|New Key| F["Risk Engine Assessment"]
+    F --> G["PostgreSQL Transaction"]
+    G --> H["Lock Accounts & Check Balance"]
+    H --> I["Create Transfer & Double-Entry Ledger Rows"]
+    I --> J["DB Integrity Triggers\n(Immutability + Balanced Debits/Credits + State Machine)"]
+    J --> K["Write Immutable Audit Log"]
+    K --> L["Commit & Store Idempotency Response"]
+    L --> M["Return JSON Response"]
+```
+
 ## Features & Roadmap
 
 ### Implemented
@@ -25,49 +43,64 @@ A double-entry financial ledger backend built with Node.js, TypeScript, Express 
   - Fetch account details by ID
   - Query account balance
 - **Double-Entry Ledger & Transfers** (`/api/v1/transfer`)
-  - Create transfers
+  - Create transfers with idempotency key support
   - List transfers
-  - Fetch transfer by ID
+  - Fetch transfer details by ID
   - Reverse posted transfers
-- **Database Integrity Guards** (`migrations/003_ledger_integrity.sql`)
-  - Append-only `ledger_entries` (triggers block `UPDATE` and `DELETE`)
-  - Deferred constraint triggers asserting every `POSTED` transfer has balanced debits and credits (`COUNT(*) >= 2` and `SUM(DEBIT) = SUM(CREDIT)`)
+- **Risk Assessment** (`src/module/risk`)
+  - Rule-based risk engine & assessment persistence (`risk_assessments`)
+- **Audit Logging** (`/api/v1/audit`)
+  - Immutable append-only audit logs (`audit_logs`)
+  - Query audit logs
+- **Database Integrity & State Machine Guards** (`migrations/`)
+  - Append-only `ledger_entries` and `audit_logs` (triggers block `UPDATE` and `DELETE`)
+  - Deferred constraint triggers enforcing balanced debits and credits on every `POSTED` / `REVERSED` transfer
+  - Ledger insert guard, transfer state machine, and reversal guard triggers
+  - Idempotency keys table (`idempotency_keys`)
   - Internal system accounts (`SYSTEM`, `FEES`, `SUSPENSE`) seeded per currency
   - Integer-based monetary amounts stored as `BIGINT`
 
 ### Planned
-- Idempotency key handling
-- Extended transaction state machine
 - Transactional outbox
 - Background job processing (BullMQ)
-- Risk engine
-- Reconciliation
+- Automated reconciliation
 
 ## Project Structure
 
 ```text
 migrations/
-  001_schema.sql              # Users, accounts, transfers, ledger_entries, enums, indexes
-  002_internal_accounts.sql   # Unique internal account index and SYSTEM/FEES/SUSPENSE seed
-  003_ledger_integrity.sql    # Immutability and balanced-transfer constraint triggers
+  001_schema.sql                   # Users, accounts, transfers, ledger_entries, enums, indexes
+  002_internal_accounts.sql        # Unique internal account index & SYSTEM/FEES/SUSPENSE seed
+  003_ledger_integrity.sql         # Ledger immutability & balanced-transfer constraint triggers
+  004_idempotency_keys.sql         # Idempotency keys table
+  005_ledger_insert_guard.sql      # Guard against invalid ledger entry inserts
+  006_transfer_state_mach.sql      # Transfer status transition state machine trigger
+  007_transfer_reversal_guard.sql  # Guard rules for transfer reversals
+  008_reversed_transfer_balance.sql # Balance assertion for reversed transfers
+  009_audit_logs.sql               # Audit logs table
+  010_audit_log_immutability.sql   # Append-only trigger for audit logs
+  011_risk_assessments.sql         # Risk assessments table
 src/
-  app.ts                      # Express app setup and route mounting
-  index.ts                    # Server entrypoint
-  config/                     # Env loader, PostgreSQL pool, Redis client, logger
+  app.ts                           # Express app setup and route mounting
+  index.ts                         # Server entrypoint
+  config/                          # Env loader, PostgreSQL pool, Redis client, logger
   infrastructure/
-    migrate.ts                # Advisory-locked SQL migration runner
+    migrate.ts                     # Advisory-locked SQL migration runner
   middleware/
-    auth.middleware.ts        # Bearer JWT verification
-    error.middleware.ts       # Centralized ApiError handler
+    auth.middleware.ts             # Bearer JWT verification
+    error.middleware.ts            # Centralized ApiError handler
   module/
-    auth/                     # Registration, login, and /me
-    account/                  # Account CRUD and balance lookup
-    transfers/                # Transfer creation, listing, lookup, and reversal
+    auth/                          # Registration, login, and /me
+    account/                       # Account CRUD and balance lookup
+    transfers/                     # Transfers, idempotency, and reversal
+    audit/                         # Audit logging and listing
+    risk/                          # Risk engine, rules, and assessment persistence
   types/
-    express.d.ts              # Express Request augmentation (userId)
+    express.d.ts                   # Express Request augmentation (userId)
   utils/
-    app-error.ts              # ApiError class
-docker-compose.yml            # Local PostgreSQL and Redis services
+    app-error.ts                   # ApiError class
+docker-compose.yml                 # Local PostgreSQL and Redis services
+.dockerignore                      # Docker build context exclusions
 ```
 
 ## API Endpoints
@@ -98,6 +131,13 @@ All routes require `Authorization: Bearer <token>`.
 | `GET` | `/api/v1/transfer` | List transfers |
 | `POST` | `/api/v1/transfer/:id` | Get transfer details by ID |
 | `POST` | `/api/v1/transfer/:id/reverse` | Reverse a transfer |
+
+### Audit (`/api/v1/audit`)
+All routes require `Authorization: Bearer <token>`.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/audit` | List audit logs |
 
 ## Environment Variables
 
