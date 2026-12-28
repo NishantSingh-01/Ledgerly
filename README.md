@@ -20,7 +20,8 @@ flowchart TD
     C --> D["Idempotency Key Check"]
     D -->|Existing Key| E["Return Cached Response"]
     D -->|New Key| F["Risk Engine Assessment"]
-    F --> G["PostgreSQL Transaction"]
+    F -->|"ALLOW / REVIEW"| G["PostgreSQL Transaction"]
+    F -->|"HOLD"| N["Create Account Hold\n(Pending Review)"]
     G --> H["Lock Accounts & Check Balance"]
     H --> I["Create Transfer & Double-Entry Ledger Rows"]
     I --> J["DB Integrity Triggers\n(Immutability + Balanced Debits/Credits + State Machine)"]
@@ -49,6 +50,8 @@ flowchart TD
   - Reverse posted transfers
 - **Risk Assessment** (`src/module/risk`)
   - Rule-based risk engine & assessment persistence (`risk_assessments`)
+- **Account Holds** (`src/module/account-hold`)
+  - Hold placement repository backed by `account_holds` for flagged/pending transfers
 - **Audit Logging** (`/api/v1/audit`)
   - Immutable append-only audit logs (`audit_logs`)
   - Query audit logs
@@ -80,6 +83,7 @@ migrations/
   009_audit_logs.sql               # Audit logs table
   010_audit_log_immutability.sql   # Append-only trigger for audit logs
   011_risk_assessments.sql         # Risk assessments table
+  012_account_holds.sql            # Account holds table
 src/
   app.ts                           # Express app setup and route mounting
   index.ts                         # Server entrypoint
@@ -92,6 +96,7 @@ src/
   module/
     auth/                          # Registration, login, and /me
     account/                       # Account CRUD and balance lookup
+    account-hold/                  # Account hold persistence
     transfers/                     # Transfers, idempotency, and reversal
     audit/                         # Audit logging and listing
     risk/                          # Risk engine, rules, and assessment persistence

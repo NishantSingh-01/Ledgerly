@@ -20,7 +20,7 @@ export async function registerUser(input: RegisterInput) {
     const passwordHash = await bcrypt.hash(input.password, 12);
 
     const user = await createUser({
-        name:input.name,
+        name: input.name,
         email: normalizedEmail,
         passwordHash,
     });

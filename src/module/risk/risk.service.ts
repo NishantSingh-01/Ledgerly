@@ -1,0 +1,214 @@
+import type { PoolClient } from "pg";
+
+import { pool } from "../../config/database.js";
+import { ApiError } from "../../utils/app-error.js";
+import { createAuditLog } from "../audit/audit.repository.js";
+
+export async function approveRiskAssessment(
+    transferId: string,
+    adminUserId: string
+) {
+    const client: PoolClient = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        // 1. Lock transfer
+        const transferResult = await client.query(
+            `
+            SELECT *
+            FROM transfers
+            WHERE id = $1
+            FOR UPDATE
+            `,
+            [transferId]
+        );
+
+        const transfer = transferResult.rows[0];
+
+        if (!transfer) {
+            throw new ApiError(404, "Transfer not found");
+        }
+
+        if (transfer.status !== "PENDING") {
+            throw new ApiError(409, "Transfer is not pending");
+        }
+
+        // 2. Lock risk assessment
+        const assessmentResult = await client.query(
+            `
+            SELECT *
+            FROM risk_assessments
+            WHERE transfer_id = $1
+            FOR UPDATE
+            `,
+            [transferId]
+        );
+
+        const assessment = assessmentResult.rows[0];
+
+        if (
+            !assessment ||
+            assessment.decision !== "REVIEW" ||
+            assessment.review_status !== "PENDING"
+        ) {
+            throw new ApiError(
+                409,
+                "Transfer is not awaiting risk review"
+            );
+        }
+
+        // 3. Lock active hold
+        const holdResult = await client.query(
+            `
+            SELECT *
+            FROM account_holds
+            WHERE transfer_id = $1
+              AND status = 'ACTIVE'
+            FOR UPDATE
+            `,
+            [transferId]
+        );
+
+        const hold = holdResult.rows[0];
+
+        if (!hold) {
+            throw new ApiError(409, "Active fund hold not found");
+        }
+
+        if (
+            hold.account_id !== transfer.from_account ||
+            BigInt(hold.amount) !== BigInt(transfer.amount)
+        ) {
+            throw new ApiError(
+                409,
+                "Fund hold does not match transfer"
+            );
+        }
+
+        // 4. Lock sender and receiver accounts
+        const accountsResult = await client.query(
+            `
+            SELECT id
+            FROM accounts
+            WHERE id = ANY($1::uuid[])
+            ORDER BY id
+            FOR UPDATE
+            `,
+            [[transfer.from_account, transfer.to_account]]
+        );
+
+        if (accountsResult.rows.length !== 2) {
+            throw new ApiError(404, "Transfer accounts not found");
+        }
+
+        // 5. Capture hold
+        const capturedHold = await client.query(
+            `
+            UPDATE account_holds
+            SET
+                status = 'CAPTURED',
+                resolved_at = NOW()
+            WHERE id = $1
+              AND status = 'ACTIVE'
+            RETURNING id
+            `,
+            [hold.id]
+        );
+
+        if (capturedHold.rowCount !== 1) {
+            throw new ApiError(409, "Could not capture fund hold");
+        }
+
+        // 6. Create debit and credit entries
+        await client.query(
+            `
+            INSERT INTO ledger_entries (
+                transfer_id,
+                account_id,
+                direction,
+                amount,
+                sequence_number
+            )
+            VALUES
+                ($1, $2, 'DEBIT', $3, 1),
+                ($1, $4, 'CREDIT', $3, 2)
+            `,
+            [
+                transfer.id,
+                transfer.from_account,
+                transfer.amount,
+                transfer.to_account
+            ]
+        );
+
+        // 7. Mark transfer POSTED
+        const postedTransfer = await client.query(
+            `
+            UPDATE transfers
+            SET status = 'POSTED'
+            WHERE id = $1
+              AND status = 'PENDING'
+            RETURNING id
+            `,
+            [transferId]
+        );
+
+        if (postedTransfer.rowCount !== 1) {
+            throw new ApiError(409, "Could not post transfer");
+        }
+
+        // 8. Update risk assessment
+        const approvedAssessment = await client.query(
+            `
+            UPDATE risk_assessments
+            SET
+                review_status = 'APPROVED',
+                reviewed_by = $2,
+                reviewed_at = NOW()
+            WHERE transfer_id = $1
+              AND review_status = 'PENDING'
+            RETURNING id
+            `,
+            [transferId, adminUserId]
+        );
+
+        if (approvedAssessment.rowCount !== 1) {
+            throw new ApiError(
+                409,
+                "Could not approve risk assessment"
+            );
+        }
+
+        // 9. Audit event
+        await createAuditLog(client, {
+            userId: adminUserId,
+            action: "TRANSFER_APPROVED",
+            entityType: "TRANSFER",
+            entityId: transferId,
+            metadata: {
+                riskAssessmentId: assessment.id,
+                holdId: hold.id,
+                riskScore: assessment.risk_score,
+                amount: transfer.amount,
+                currency: transfer.currency
+            }
+        });
+
+        await client.query("COMMIT");
+
+        return {
+            transferId,
+            status: "POSTED",
+            riskDecision: "APPROVED",
+            message: "Transfer approved successfully"
+        };
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+        client.release();
+    }
+}

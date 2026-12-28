@@ -2,7 +2,7 @@ import { pool } from "../../config/database";
 
 
 interface CreateUserInput {
-    name:string;
+    name: string;
     email: string;
     passwordHash: string;
 }
