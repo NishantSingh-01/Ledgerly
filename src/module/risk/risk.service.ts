@@ -3,6 +3,8 @@ import type { PoolClient } from "pg";
 import { pool } from "../../config/database.js";
 import { ApiError } from "../../utils/app-error.js";
 import { createAuditLog } from "../audit/audit.repository.js";
+import { findPendingRiskAssessments, countPendingRiskAssessments } from "./risk.repository.js";
+
 
 export async function approveRiskAssessment(
     transferId: string,
@@ -67,7 +69,7 @@ export async function approveRiskAssessment(
         if (!hold) {
             throw new ApiError(409, "Active fund hold not found")
         }
-        if (hold.account_id !== transfer.from_account ||BigInt(hold.amount) !== BigInt(transfer.amount) ) {
+        if (hold.account_id !== transfer.from_account || BigInt(hold.amount) !== BigInt(transfer.amount)) {
             throw new ApiError(
                 409,
                 "Fund hold does not match transfer"
@@ -87,7 +89,7 @@ export async function approveRiskAssessment(
         if (accountsResult.rows.length !== 2) {
             throw new ApiError(404, "Transfer accounts not found");
         }
-  
+
         //Capture hold
         const capturedHold = await client.query(
             `
@@ -364,4 +366,29 @@ export async function rejectRiskAssessment(
     } finally {
         client.release();
     }
+}
+
+export async function getPendingRiskService(
+    page: number,
+    limit: number
+) {
+    const offset = (page - 1) * limit;
+
+    const [assessments, total] = await Promise.all(
+        [
+            findPendingRiskAssessments(limit, offset),
+            countPendingRiskAssessments()
+        ]
+    );
+
+    return {
+        assessments,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+            hasMore: offset + assessments.length < total
+        }
+    };
 }

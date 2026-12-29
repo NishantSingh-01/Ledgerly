@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { pool } from "../config/database.js";
 import { ApiError } from "../utils/app-error.js";
 
-export async function requireRiskReviewer(
+export async function adminMiddleware(
     req: Request,
     res: Response,
     next: NextFunction

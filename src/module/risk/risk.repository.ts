@@ -100,3 +100,15 @@ export async function findPendingRiskAssessments(
 
     return result.rows;
 }
+export async function countPendingRiskAssessments() {
+    const result = await pool.query<{ total: string }>(
+        `
+        SELECT COUNT(*) AS total
+        FROM risk_assessments
+        WHERE decision = 'REVIEW'
+          AND review_status = 'PENDING'
+        `
+    );
+
+    return Number(result.rows[0].total);
+}
