@@ -1,9 +1,9 @@
 import type { PoolClient } from "pg";
 
-import { pool } from "../../config/database.js";
-import { ApiError } from "../../utils/app-error.js";
-import { createAuditLog } from "../audit/audit.repository.js";
-import { findPendingRiskAssessments, countPendingRiskAssessments } from "./risk.repository.js";
+import { pool } from "../../config/database";
+import { ApiError } from "../../utils/app-error";
+import { createAuditLog } from "../audit/audit.repository";
+import { findPendingRiskAssessments, countPendingRiskAssessments } from "./risk.repository";
 
 
 export async function approveRiskAssessment(
