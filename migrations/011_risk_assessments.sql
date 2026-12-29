@@ -3,7 +3,7 @@ CREATE TYPE risk_decision AS ENUM (
     'REVIEW',
     'BLOCK'
 );
-CREATE TYPE risk_review_status AS ENUM (
+CREATE TYPE risk_review_status AS ENUM (  --by admin review decide
     'PENDING',
     'APPROVED',
     'REJECTED'

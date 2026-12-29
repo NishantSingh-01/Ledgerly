@@ -18,7 +18,7 @@ export async function createAccountHold(
     amount: number
 ): Promise<AccountHold> {
 
-    const result = await client.query<AccountHold>(
+const result = await client.query<AccountHold>(
         `
         INSERT INTO account_holds (
             transfer_id,

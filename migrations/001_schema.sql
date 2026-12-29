@@ -110,10 +110,6 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
 );
 
 
--- =====================================
--- 8. INDEXES
--- =====================================
-
 CREATE INDEX IF NOT EXISTS idx_accounts_user_id
 ON accounts(user_id);
 
