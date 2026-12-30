@@ -30,6 +30,19 @@ flowchart TD
     L --> M["Return JSON Response"]
 ```
 
+## Risk Review Flow
+
+```mermaid
+flowchart LR
+    A["Risk Engine\nDecision: HOLD"] --> B["Account Hold Created\nTransfer: PENDING"]
+    B --> C["Admin Fetches Queue\nGET /pending"]
+    C --> D{"Admin Decision"}
+    D -->|Approve| E["POST /:transferId/approve\nPost Transfer & Release Hold"]
+    D -->|Reject| F["POST /:transferId/reject\nFail Transfer & Release Hold"]
+    E --> G["Audit Log Recorded"]
+    F --> G
+```
+
 ## Features & Roadmap
 
 ### Implemented
@@ -48,8 +61,9 @@ flowchart TD
   - List transfers
   - Fetch transfer details by ID
   - Reverse posted transfers
-- **Risk Assessment** (`src/module/risk`)
+- **Risk Assessment & Admin Review** (`src/module/risk`)
   - Rule-based risk engine & assessment persistence (`risk_assessments`)
+  - Admin review routes guarded by `authMiddleware` and `adminMiddleware` (`GET /pending`, `POST /:transferId/approve`, `POST /:transferId/reject`)
 - **Account Holds** (`src/module/account-hold`)
   - Hold placement repository backed by `account_holds` for flagged/pending transfers
 - **Audit Logging** (`/api/v1/audit`)
@@ -91,6 +105,7 @@ src/
   infrastructure/
     migrate.ts                     # Advisory-locked SQL migration runner
   middleware/
+    admin.middleware.ts            # Admin role authorization guard
     auth.middleware.ts             # Bearer JWT verification
     error.middleware.ts            # Centralized ApiError handler
   module/
@@ -99,7 +114,7 @@ src/
     account-hold/                  # Account hold persistence
     transfers/                     # Transfers, idempotency, and reversal
     audit/                         # Audit logging and listing
-    risk/                          # Risk engine, rules, and assessment persistence
+    risk/                          # Risk engine, rules, assessments, and admin review routes
   types/
     express.d.ts                   # Express Request augmentation (userId)
   utils/
@@ -143,6 +158,15 @@ All routes require `Authorization: Bearer <token>`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/v1/audit` | List audit logs |
+
+### Risk Review (`src/module/risk/risk.routes.ts`)
+All routes require `Authorization: Bearer <token>` and admin role (`adminMiddleware`). Note: mount in `src/app.ts` to expose (e.g., `/api/v1/risk`).
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/pending` | List pending transfers awaiting risk review |
+| `POST` | `/:transferId/approve` | Approve a held transfer |
+| `POST` | `/:transferId/reject` | Reject a held transfer |
 
 ## Environment Variables
 
