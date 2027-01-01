@@ -2,12 +2,17 @@ import type { NextFunction, Request, Response } from "express";
 import { loginSchema, registerSchema } from "./auth.schema.js";
 import { getCurrentUser, loginUser, registerUser } from "./auth.service.js";
 import { ApiError } from "../../utils/app-error.js";
+import { logger } from "../../config/logger.js";
 
 export async function register(req: Request, res: Response, next: NextFunction) {
     try {
         const validation = registerSchema.safeParse(req.body);
 
         if (!validation.success) {
+            logger.warn(
+                { requestId: req.id, errors: validation.error.flatten() },
+                "Register validation failed"
+            );
             return res.status(400).json({
                 success: false,
                 message: "Invalid input",
@@ -32,6 +37,10 @@ export async function login(req: Request, res: Response, next: NextFunction) {
         const validation = loginSchema.safeParse(req.body);
 
         if (!validation.success) {
+            logger.warn(
+                { requestId: req.id, errors: validation.error.flatten() },
+                "Login validation failed"
+            );
             return res.status(400).json({
                 success: false,
                 message: "Invalid input",
@@ -55,6 +64,7 @@ export async function Getme(req: Request, res: Response, next: NextFunction) {
     try {
         const userId = req.userId;
         if (!userId) {
+            logger.warn({ requestId: req.id }, "Getme failed: unauthorized");
             throw new ApiError(401, "Unauthorized");
         }
 
